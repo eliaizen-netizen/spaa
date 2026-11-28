@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>גרף מניות – דולר / שקל</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.5rem;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    h1 span.ticker {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      padding: 0.15rem 0.6rem;
+      border-radius: 6px;
+      font-size: 1.1rem;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 1.5rem;
+    }
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      align-items: flex-end;
+      margin-bottom: 1.5rem;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    input[type="date"], select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      min-width: 140px;
+    }
+    input[type="date"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .currency-toggle {
+      display: flex;
+      background: var(--bg);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .currency-toggle button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0.55rem 1.1rem;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .currency-toggle button.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 0.6rem 1.4rem;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .ranges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      width: 100%;
+      margin-top: 0.25rem;
+    }
+    .range-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .range-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .range-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0f172a;
+    }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      position: relative;
+      min-height: 420px;
+    }
+    #chart {
+      width: 100% !important;
+      height: 400px !important;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+    .stat {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border);
+    }
+    .stat .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 0.2rem;
+    }
+    .stat .value {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .stat .value.up { color: var(--green); }
+    .stat .value.down { color: var(--red); }
+    .loading, .error {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 12px;
+      font-size: 1.1rem;
+      z-index: 10;
+    }
+    .error { color: var(--red); }
+    .hidden { display: none !important; }
+    .note {
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+    .measure-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-top: 1rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+    }
+    .measure-bar .measure-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.9rem;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .measure-bar .measure-btn.active {
+      background: #a855f7;
+      border-color: #a855f7;
+      color: #fff;
+    }
+    .measure-result {
+      flex: 1;
+      min-width: 200px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .measure-result strong {
+      color: var(--text);
+    }
+    .measure-result .up { color: var(--green); }
+    .measure-result .down { color: var(--red); }
+    @media (max-width: 600px) {
+      .controls { flex-direction: column; align-items: stretch; }
+      .currency-toggle { width: 100%; }
+      .currency-toggle button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>גרף <span class="ticker" id="titleTicker">SPXL</span></h1>
+    <p class="subtitle" id="subtitle">הזן טיקר · מחיר יומי · כמות מניות</p>
+
+    <!-- שורה 1: טיקר, כמות, מטבע -->
+    <div class="controls">
+      <div class="control-group">
+        <label for="tickerInput">טיקר</label>
+        <input type="text" id="tickerInput" value="SPXL" placeholder="SPXL" style="text-transform:uppercase; min-width:110px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:0.55rem 0.75rem; border-radius:8px; font-size:0.95rem; font-weight:700;">
+      </div>
+      <div class="control-group">
+        <label for="qtyInput">כמות</label>
+        <input type="number" id="qtyInput" value="1" min="0.0001" step="any" style="min-width:90px; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:0.55rem 0.75rem; border-radius:8px; font-size:0.95rem;">
+      </div>
+      <div class="control-group">
+        <label>תצוגה</label>
+        <div class="currency-toggle">
+          <button type="button" id="btnUSD" class="active" data-mode="USD">דולר ($)</button>
+          <button type="button" id="btnILS" data-mode="ILS">שקל (₪)</button>
+          <button type="button" id="btnBoth" data-mode="BOTH">שניהם</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- שורה 2: בחירת תאריכים – בולטת ונוחה -->
+    <div class="controls" style="margin-top:0.75rem; border:1px solid var(--accent); background:linear-gradient(135deg, rgba(56,189,248,0.08), rgba(99,102,241,0.06));">
+      <div class="control-group" style="width:100%; margin-bottom:0.35rem;">
+        <label style="font-size:0.95rem; color:var(--accent); font-weight:700;">📅 בחירת טווח תאריכים</label>
+      </div>
+      <div class="control-group">
+        <label for="fromDate">מתאריך</label>
+        <input type="date" id="fromDate" style="min-width:155px; font-size:1rem; padding:0.6rem 0.75rem;">
+      </div>
+      <div class="control-group">
+        <label for="toDate">עד תאריך</label>
+        <input type="date" id="toDate" style="min-width:155px; font-size:1rem; padding:0.6rem 0.75rem;">
+      </div>
+      <div class="control-group">
+        <label>&nbsp;</label>
+        <button class="btn" id="loadBtn">הצג גרף</button>
+      </div>
+      <div class="control-group" style="width:100%; margin-top:0.35rem;">
+        <label>או בחר טווח מוכן</label>
+        <div class="ranges" id="rangeButtons">
+          <button type="button" class="range-btn" data-range="1m">חודש</button>
+          <button type="button" class="range-btn" data-range="3m">3 חודשים</button>
+          <button type="button" class="range-btn" data-range="6m">6 חודשים</button>
+          <button type="button" class="range-btn active" data-range="1y">שנה</button>
+          <button type="button" class="range-btn" data-range="2y">שנתיים</button>
+          <button type="button" class="range-btn" data-range="5y">5 שנים</button>
+          <button type="button" class="range-btn" data-range="ytd">מתחילת השנה</button>
+          <button type="button" class="range-btn" data-range="max">הכל</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div id="loading" class="loading hidden">טוען נתונים...</div>
+      <div id="error" class="error hidden"></div>
+      <canvas id="chart"></canvas>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="measure-bar" id="measureBar" style="display:none;">
+      <div class="measure-result" id="measureResult" style="flex:1;"></div>
+      <button type="button" class="measure-btn" id="clearMeasureBtn">נקה</button>
+    </div>
+    <p style="text-align:center;color:var(--muted);font-size:0.8rem;margin-top:0.5rem;">
+      לחץ על שתי נקודות בגרף כדי לראות שינוי בטווח · מקור: Yahoo Finance + Frankfurter
+    </p>
+  </div>
+
+  <script>
+    // === State ===
+    let chart = null;
+    let currentMode = 'USD'; // 'USD' | 'ILS' | 'BOTH'
+    let rawData = null; // { dates, closes, rates, ilsCloses, symbol, name }
+    let measurePoints = []; // [{ index, date, usd, ils }, ...] up to 2
+    let quantity = 1;
+
+    function getQty() {
+      const v = parseFloat(document.getElementById('qtyInput').value);
+      return (!isNaN(v) && v > 0) ? v : 1;
+    }
+
+    function fmtVal(price, currency) {
+      return formatNumber(price * quantity, currency);
+    }
+
+    // === Helpers ===
+    function formatNumber(n, currency) {
+      if (n == null || isNaN(n)) return '—';
+      if (currency === 'ILS') {
+        return n.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₪';
+      }
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function toUnix(dateStr) {
+      return Math.floor(new Date(dateStr + 'T00:00:00Z').getTime() / 1000);
+    }
+
+    function dateToISO(d) {
+      // Use UTC components so we don't shift the trading day
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    // Default dates: 1 year ago → today
+    function setDefaultDates() {
+      applyRange('1y');
+    }
+
+    function applyRange(rangeKey) {
+      const today = new Date();
+      let from = new Date(today);
+
+      switch (rangeKey) {
+        case '1m':
+          from.setMonth(from.getMonth() - 1);
+          break;
+        case '3m':
+          from.setMonth(from.getMonth() - 3);
+          break;
+        case '6m':
+          from.setMonth(from.getMonth() - 6);
+          break;
+        case '1y':
+          from.setFullYear(from.getFullYear() - 1);
+          break;
+        case '2y':
+          from.setFullYear(from.getFullYear() - 2);
+          break;
+        case '5y':
+          from.setFullYear(from.getFullYear() - 5);
+          break;
+        case 'ytd':
+          from = new Date(today.getFullYear(), 0, 1);
+          break;
+        case 'max':
+          from.setFullYear(1970, 0, 1); // as far back as available
+          break;
+        default:
+          from.setFullYear(from.getFullYear() - 1);
+      }
+
+      document.getElementById('toDate').value = dateToISO(today);
+      document.getElementById('fromDate').value = dateToISO(from);
+
+      // highlight active button
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.range === rangeKey);
+      });
+    }
+
+    // === Data fetching ===
+    async function fetchTicker(symbol, from, to) {
+      const period1 = toUnix(from);
+      const period2 = toUnix(to) + 86400; // include end day
+      const encoded = encodeURIComponent(symbol);
+      const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encoded}?period1=${period1}&period2=${period2}&interval=1d&events=div%2Csplit`;
+      const proxyUrl = 'https://proxy.cors.dev/' + yahooUrl;
+
+      const res = await fetch(proxyUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      if (!res.ok) throw new Error('שגיאה בטעינת נתונים עבור ' + symbol + ' (' + res.status + ')');
+
+      const json = await res.json();
+      if (json?.chart?.error) throw new Error(json.chart.error.description || 'טיקר לא נמצא');
+      const result = json?.chart?.result?.[0];
+      if (!result) throw new Error('לא התקבלו נתונים עבור ' + symbol + ' – בדוק את הטיקר');
+
+      const meta = result.meta || {};
+      const timestamps = result.timestamp || [];
+      const closes = result.indicators?.quote?.[0]?.close || [];
+      const adjCloses = result.indicators?.adjclose?.[0]?.adjclose || closes;
+
+      const dates = [];
+      const prices = [];
+      for (let i = 0; i < timestamps.length; i++) {
+        if (adjCloses[i] != null) {
+          dates.push(new Date(timestamps[i] * 1000));
+          prices.push(adjCloses[i]);
+        }
+      }
+      if (dates.length === 0) throw new Error('אין נתוני מחיר בטווח שנבחר');
+      return {
+        dates,
+        closes: prices,
+        symbol: meta.symbol || symbol,
+        name: meta.longName || meta.shortName || symbol,
+        currency: meta.currency || 'USD'
+      };
+    }
+
+    async function fetchUSDILS(from, to) {
+      // Frankfurter: inclusive range
+      const url = `https://api.frankfurter.dev/v1/${from}..${to}?from=USD&to=ILS`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('שגיאה בטעינת שערי חליפין');
+      const json = await res.json();
+      return json.rates || {}; // { "2024-01-02": { ILS: 3.62 }, ... }
+    }
+
+    // Analyst 1-year mean price target from Yahoo quote page
+    async function fetchAnalystTarget(symbol) {
+      const ua = { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' } };
+
+      // 1) Yahoo Finance
+      try {
+        const url = 'https://proxy.cors.dev/https://finance.yahoo.com/quote/' + encodeURIComponent(symbol);
+        const res = await fetch(url, ua);
+        if (res.ok) {
+          const html = await res.text();
+          function extractRaw(key) {
+            const re = new RegExp('"' + key + '"\\s*:\\s*\\{\\s*"raw"\\s*:\\s*([0-9.]+)');
+            const m = html.match(re);
+            return m ? parseFloat(m[1]) : null;
+          }
+          let mean = extractRaw('targetMeanPrice');
+          if (mean == null) {
+            const m2 = html.match(/targetMeanPrice[^>]*>\s*([0-9]+(?:\.[0-9]+)?)/);
+            if (m2) mean = parseFloat(m2[1]);
+          }
+          if (mean != null) {
+            const n = extractRaw('numberOfAnalystOpinions');
+            return {
+              mean,
+              high: extractRaw('targetHighPrice'),
+              low: extractRaw('targetLowPrice'),
+              median: extractRaw('targetMedianPrice'),
+              analysts: n != null ? Math.round(n) : null,
+              source: 'Yahoo'
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Yahoo analyst failed', e);
+      }
+
+      // 2) Finviz fallback
+      try {
+        const url = 'https://proxy.cors.dev/https://finviz.com/quote.ashx?t=' + encodeURIComponent(symbol);
+        const res = await fetch(url, ua);
+        if (res.ok) {
+          const html = await res.text();
+          const m = html.match(/Target Price[\s\S]{0,300}?<span[^>]*>([0-9]+(?:\.[0-9]+)?)<\/span>/i)
+                 || html.match(/Target Price[\s\S]{0,200}?>\s*([0-9]+(?:\.[0-9]+)?)\s*</i);
+          if (m) {
+            return {
+              mean: parseFloat(m[1]),
+              high: null,
+              low: null,
+              median: null,
+              analysts: null,
+              source: 'Finviz'
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Finviz analyst failed', e);
+      }
+
+      return null;
+    }
+
+    // Align rates: for each trading day, find the rate of that day or the nearest previous one
+    // Returns { ilsPrices, ratesAligned }
+    function convertToILS(dates, usdPrices, ratesMap) {
+      const rateDates = Object.keys(ratesMap).sort();
+      if (rateDates.length === 0) throw new Error('אין שערי חליפין בטווח');
+
+      const ilsPrices = [];
+      const ratesAligned = [];
+      let lastRate = ratesMap[rateDates[0]].ILS;
+
+      for (let idx = 0; idx < dates.length; idx++) {
+        const d = dates[idx];
+        const iso = dateToISO(d);
+        if (ratesMap[iso]) {
+          lastRate = ratesMap[iso].ILS;
+        } else {
+          // find nearest previous
+          for (let i = rateDates.length - 1; i >= 0; i--) {
+            if (rateDates[i] <= iso) {
+              lastRate = ratesMap[rateDates[i]].ILS;
+              break;
+            }
+          }
+        }
+        ratesAligned.push(lastRate);
+        ilsPrices.push(usdPrices[idx] * lastRate);
+      }
+      return { ilsPrices, ratesAligned };
+    }
+
+    // === Chart ===
+    function renderChart(mode) {
+      if (!rawData) return;
+      const { dates, closes, ilsCloses, rates } = rawData;
+      const ctx = document.getElementById('chart').getContext('2d');
+      if (chart) chart.destroy();
+
+      const datasets = [];
+      let showUSD = mode === 'USD' || mode === 'BOTH';
+      let showILS = mode === 'ILS' || mode === 'BOTH';
+
+      // Scale series by quantity for display of total value
+      const closesQ = closes.map(p => p * quantity);
+      const ilsQ = ilsCloses.map(p => p * quantity);
+
+      if (showUSD) {
+        const isUp = closesQ[closesQ.length - 1] >= closesQ[0];
+        datasets.push({
+          label: quantity === 1 ? 'מחיר ($)' : 'שווי ($)',
+          data: closesQ,
+          borderColor: isUp ? '#22c55e' : '#ef4444',
+          backgroundColor: mode === 'BOTH' ? 'transparent' : (isUp ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)'),
+          borderWidth: 1.4,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: mode !== 'BOTH',
+          tension: 0.1,
+          yAxisID: 'yUSD'
+        });
+      }
+
+      if (showILS) {
+        const isUp = ilsQ[ilsQ.length - 1] >= ilsQ[0];
+        datasets.push({
+          label: quantity === 1 ? 'מחיר (₪)' : 'שווי (₪)',
+          data: ilsQ,
+          borderColor: '#38bdf8',
+          backgroundColor: mode === 'BOTH' ? 'transparent' : (isUp ? 'rgba(56, 189, 248, 0.12)' : 'rgba(56, 189, 248, 0.08)'),
+          borderWidth: 1.4,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: mode !== 'BOTH',
+          tension: 0.1,
+          yAxisID: 'yILS'
+        });
+      }
+
+      // Marker points for measure mode (visible dots on the active series)
+      if (measurePoints.length > 0) {
+        const markerDataUSD = dates.map((_, i) => {
+          const p = measurePoints.find(mp => mp.index === i);
+          return p ? closesQ[i] : null;
+        });
+        const markerDataILS = dates.map((_, i) => {
+          const p = measurePoints.find(mp => mp.index === i);
+          return p ? ilsQ[i] : null;
+        });
+
+        if (showUSD) {
+          datasets.push({
+            label: 'סימון',
+            data: markerDataUSD,
+            borderColor: '#a855f7',
+            backgroundColor: '#a855f7',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointStyle: 'circle',
+            showLine: false,
+            yAxisID: 'yUSD',
+            order: 0
+          });
+        }
+        if (showILS && !showUSD) {
+          datasets.push({
+            label: 'סימון',
+            data: markerDataILS,
+            borderColor: '#a855f7',
+            backgroundColor: '#a855f7',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointStyle: 'circle',
+            showLine: false,
+            yAxisID: 'yILS',
+            order: 0
+          });
+        }
+        // When both shown, mark on USD axis is enough visually; also mark ILS
+        if (showUSD && showILS) {
+          datasets.push({
+            label: 'סימון ₪',
+            data: markerDataILS,
+            borderColor: '#c084fc',
+            backgroundColor: '#c084fc',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointStyle: 'circle',
+            showLine: false,
+            yAxisID: 'yILS',
+            order: 0
+          });
+        }
+      }
+
+      const scales = {
+        x: {
+          type: 'time',
+          time: { unit: 'month', tooltipFormat: 'dd/MM/yyyy' },
+          grid: { color: 'rgba(51, 65, 85, 0.5)' },
+          ticks: { color: '#94a3b8', maxRotation: 0 }
+        }
+      };
+
+      if (showUSD) {
+        scales.yUSD = {
+          position: 'left',
+          grid: { color: 'rgba(51, 65, 85, 0.5)' },
+          ticks: {
+            color: showILS ? '#22c55e' : '#94a3b8',
+            callback: (v) => '$' + v.toLocaleString('en-US', { maximumFractionDigits: 0 })
+          },
+          title: showILS ? { display: true, text: 'דולר ($)', color: '#22c55e', font: { size: 11 } } : undefined
+        };
+      }
+
+      if (showILS) {
+        scales.yILS = {
+          position: showUSD ? 'right' : 'left',
+          grid: { drawOnChartArea: !showUSD, color: 'rgba(51, 65, 85, 0.5)' },
+          ticks: {
+            color: '#38bdf8',
+            callback: (v) => v.toLocaleString('he-IL', { maximumFractionDigits: 0 }) + ' ₪'
+          },
+          title: showUSD ? { display: true, text: 'שקל (₪)', color: '#38bdf8', font: { size: 11 } } : undefined
+        };
+      }
+
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: dates, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          onClick: (evt, elements) => {
+            if (!rawData) return;
+            const points = chart.getElementsAtEventForMode(evt, 'index', { intersect: false }, true);
+            if (!points.length) return;
+            addMeasurePoint(points[0].index);
+          },
+          plugins: {
+            legend: {
+              display: mode === 'BOTH',
+              position: 'top',
+              labels: {
+                color: '#94a3b8',
+                boxWidth: 12,
+                padding: 12,
+                filter: (item) => !item.text.startsWith('סימון')
+              }
+            },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const d = new Date(items[0].parsed.x);
+                  return d.toLocaleDateString('he-IL', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+                },
+                label: (item) => {
+                  if (item.dataset.label && item.dataset.label.startsWith('סימון')) return null;
+                  const isILS = item.dataset.yAxisID === 'yILS';
+                  const unitPrice = isILS
+                    ? rawData.ilsCloses[item.dataIndex]
+                    : rawData.closes[item.dataIndex];
+                  const lines = [];
+                  if (quantity !== 1) {
+                    lines.push((isILS ? 'שווי: ' : 'שווי: ') + formatNumber(item.parsed.y, isILS ? 'ILS' : 'USD'));
+                    lines.push('מחיר יחידה: ' + formatNumber(unitPrice, isILS ? 'ILS' : 'USD'));
+                  } else {
+                    lines.push(formatNumber(item.parsed.y, isILS ? 'ILS' : 'USD'));
+                  }
+                  if (rates && rates[item.dataIndex] != null) {
+                    lines.push('שער דולר-שקל: ' + rates[item.dataIndex].toFixed(4) + ' ₪');
+                  }
+                  return lines;
+                }
+              }
+            },
+            // Draw vertical lines at measure points
+            measureLines: true
+          },
+          scales
+        },
+        plugins: [{
+          id: 'measureLines',
+          afterDraw(c) {
+            if (!measurePoints.length) return;
+            const xAxis = c.scales.x;
+            const { top, bottom } = c.chartArea;
+            const ctx2 = c.ctx;
+            measurePoints.forEach((mp, i) => {
+              const x = xAxis.getPixelForValue(rawData.dates[mp.index]);
+              ctx2.save();
+              ctx2.beginPath();
+              ctx2.setLineDash([5, 4]);
+              ctx2.strokeStyle = i === 0 ? '#a855f7' : '#e879f9';
+              ctx2.lineWidth = 1.5;
+              ctx2.moveTo(x, top);
+              ctx2.lineTo(x, bottom);
+              ctx2.stroke();
+              // label A / B
+              ctx2.fillStyle = i === 0 ? '#a855f7' : '#e879f9';
+              ctx2.font = 'bold 12px sans-serif';
+              ctx2.fillText(i === 0 ? 'A' : 'B', x + 4, top + 14);
+              ctx2.restore();
+            });
+          }
+        }]
+      });
+    }
+
+    function addMeasurePoint(index) {
+      if (!rawData) return;
+      const point = {
+        index,
+        date: rawData.dates[index],
+        usd: rawData.closes[index],
+        ils: rawData.ilsCloses[index]
+      };
+
+      if (measurePoints.length >= 2) {
+        measurePoints = [point]; // start over
+      } else {
+        measurePoints.push(point);
+      }
+
+      // sort by date so A is earlier
+      if (measurePoints.length === 2) {
+        measurePoints.sort((a, b) => a.index - b.index);
+      }
+
+      updateMeasureResult();
+      renderChart(currentMode);
+    }
+
+    function getPeakInfo() {
+      // Peak of the currently loaded range (by USD price)
+      if (!rawData || !rawData.closes.length) return null;
+      let peakIdx = 0;
+      let peakUSD = rawData.closes[0];
+      for (let i = 1; i < rawData.closes.length; i++) {
+        if (rawData.closes[i] > peakUSD) {
+          peakUSD = rawData.closes[i];
+          peakIdx = i;
+        }
+      }
+      return {
+        index: peakIdx,
+        date: rawData.dates[peakIdx],
+        usd: peakUSD,
+        ils: rawData.ilsCloses[peakIdx],
+        rate: rawData.rates[peakIdx]
+      };
+    }
+
+    function distFromPeakHtml(point, peak) {
+      if (!peak) return '';
+      const distUSD = ((point.usd - peak.usd) / peak.usd) * 100;
+      const distILS = ((point.ils - peak.ils) / peak.ils) * 100;
+      const cls = distUSD >= 0 ? 'up' : 'down';
+      const sign = distUSD >= 0 ? '+' : '';
+      return `<span class="${cls}">מרחק מהשיא: ${sign}${distUSD.toFixed(2)}% ($)</span> · <span class="${cls}">${sign}${distILS.toFixed(2)}% (₪)</span>`;
+    }
+
+    function updateMeasureResult() {
+      const bar = document.getElementById('measureBar');
+      const el = document.getElementById('measureResult');
+      quantity = getQty();
+
+      if (measurePoints.length === 0) {
+        bar.style.display = 'none';
+        return;
+      }
+      bar.style.display = 'flex';
+
+      if (measurePoints.length === 1) {
+        const p = measurePoints[0];
+        el.innerHTML = `<strong>נקודה 1:</strong> ${p.date.toLocaleDateString('he-IL')} · מחיר: ${fmtVal(p.usd, 'USD')} / ${fmtVal(p.ils, 'ILS')} — לחץ על נקודה שנייה`;
+        return;
+      }
+
+      const [a, b] = measurePoints;
+      const days = b.index - a.index;
+      const diffUSD = (b.usd - a.usd) * quantity;
+      const pctUSD = ((b.usd - a.usd) / a.usd) * 100;
+      const diffILS = (b.ils - a.ils) * quantity;
+      const pctILS = ((b.ils - a.ils) / a.ils) * 100;
+      const clsUSD = diffUSD >= 0 ? 'up' : 'down';
+      const clsILS = diffILS >= 0 ? 'up' : 'down';
+      const signUSD = diffUSD >= 0 ? '+' : '';
+      const signILS = diffILS >= 0 ? '+' : '';
+
+      el.innerHTML = `
+        <div style="line-height:1.6">
+          <div><strong>מתאריך:</strong> ${a.date.toLocaleDateString('he-IL')} · מחיר: ${fmtVal(a.usd, 'USD')} / ${fmtVal(a.ils, 'ILS')}</div>
+          <div><strong>עד תאריך:</strong> ${b.date.toLocaleDateString('he-IL')} · מחיר: ${fmtVal(b.usd, 'USD')} / ${fmtVal(b.ils, 'ILS')}</div>
+          <div style="margin-top:0.25rem">
+            <strong>שינוי:</strong>
+            <span class="${clsUSD}" style="font-size:1.15rem;font-weight:700">${signUSD}${pctUSD.toFixed(2)}%</span>
+            <span class="${clsUSD}">(${signUSD}${formatNumber(diffUSD, 'USD')})</span>
+            &nbsp;|&nbsp;
+            <span class="${clsILS}" style="font-size:1.15rem;font-weight:700">${signILS}${pctILS.toFixed(2)}%</span>
+            <span class="${clsILS}">(${signILS}${formatNumber(diffILS, 'ILS')})</span>
+            · ${days} ימי מסחר
+          </div>
+        </div>
+      `;
+    }
+
+    function clearMeasure() {
+      measurePoints = [];
+      updateMeasureResult();
+      if (rawData) renderChart(currentMode);
+    }
+
+    function updateStats(mode) {
+      if (!rawData) return;
+      quantity = getQty();
+      const prices = (mode === 'ILS') ? rawData.ilsCloses : rawData.closes;
+      const currency = (mode === 'ILS') ? 'ILS' : 'USD';
+      const first = prices[0];
+      const last = prices[prices.length - 1];
+      const change = last - first;
+      const changePct = (change / first) * 100;
+      const high = Math.max(...prices);
+      const low = Math.min(...prices);
+
+      const peakUSD = Math.max(...rawData.closes);
+      const peakILS = Math.max(...rawData.ilsCloses);
+      const lastUSD = rawData.closes[rawData.closes.length - 1];
+      const lastILS = rawData.ilsCloses[rawData.ilsCloses.length - 1];
+      const distUSD = ((lastUSD - peakUSD) / peakUSD) * 100;
+      const distILS = ((lastILS - peakILS) / peakILS) * 100;
+
+      const valLabel = quantity === 1 ? 'מחיר אחרון' : 'שווי אחרון';
+      const highLabel = quantity === 1 ? 'גבוה בטווח' : 'שווי מקס׳';
+      const lowLabel = quantity === 1 ? 'נמוך בטווח' : 'שווי מינ׳';
+
+      let fromPeakHtml = '';
+      if (mode === 'USD') {
+        const sign = distUSD >= 0 ? '+' : '';
+        fromPeakHtml = `
+          <div class="stat">
+            <div class="label">מרחק מהשיא ($)</div>
+            <div class="value ${distUSD >= 0 ? 'up' : 'down'}">${sign}${distUSD.toFixed(2)}%</div>
+          </div>`;
+      } else if (mode === 'ILS') {
+        const sign = distILS >= 0 ? '+' : '';
+        fromPeakHtml = `
+          <div class="stat">
+            <div class="label">מרחק מהשיא (₪)</div>
+            <div class="value ${distILS >= 0 ? 'up' : 'down'}">${sign}${distILS.toFixed(2)}%</div>
+          </div>`;
+      } else {
+        const signU = distUSD >= 0 ? '+' : '';
+        const signI = distILS >= 0 ? '+' : '';
+        fromPeakHtml = `
+          <div class="stat">
+            <div class="label">מרחק מהשיא ($)</div>
+            <div class="value ${distUSD >= 0 ? 'up' : 'down'}">${signU}${distUSD.toFixed(2)}%</div>
+          </div>
+          <div class="stat">
+            <div class="label">מרחק מהשיא (₪)</div>
+            <div class="value ${distILS >= 0 ? 'up' : 'down'}">${signI}${distILS.toFixed(2)}%</div>
+          </div>`;
+      }
+
+      let extra = '';
+      if (mode === 'BOTH') {
+        extra = `
+          <div class="stat">
+            <div class="label">${valLabel} (₪)</div>
+            <div class="value">${fmtVal(lastILS, 'ILS')}</div>
+          </div>`;
+      }
+
+      let qtyStat = '';
+      if (quantity !== 1) {
+        qtyStat = `
+          <div class="stat">
+            <div class="label">כמות</div>
+            <div class="value">${quantity.toLocaleString('he-IL')}</div>
+          </div>`;
+      }
+
+      // Analyst 1Y mean target
+      let analystHtml = '';
+      if (rawData.analyst && rawData.analyst.mean != null) {
+        const a = rawData.analyst;
+        const lastPx = lastUSD;
+        const upside = ((a.mean - lastPx) / lastPx) * 100;
+        const sign = upside >= 0 ? '+' : '';
+        const meanShow = mode === 'ILS' && rawData.analystILS
+          ? fmtVal(rawData.analystILS.mean / quantity, 'ILS')  // mean is unit price; fmtVal multiplies qty
+          : fmtVal(a.mean, 'USD');
+        // fix: fmtVal multiplies by quantity - for unit target we want quantity applied to total value
+        const meanVal = mode === 'ILS' && rawData.analystILS
+          ? formatNumber(rawData.analystILS.mean * quantity, 'ILS')
+          : formatNumber(a.mean * quantity, 'USD');
+        const unitNote = quantity !== 1 ? ` · יחידה: ${mode === 'ILS' && rawData.analystILS ? formatNumber(rawData.analystILS.mean, 'ILS') : formatNumber(a.mean, 'USD')}` : '';
+        const src = a.source ? ` · ${a.source}` : '';
+        analystHtml = `
+          <div class="stat" style="grid-column: span 2;">
+            <div class="label">תחזית אנליסטים ממוצעת (שנה)${a.analysts ? ' · ' + a.analysts + ' אנליסטים' : ''}${src}</div>
+            <div class="value">${meanVal}${unitNote}</div>
+            <div style="font-size:0.8rem;margin-top:0.2rem" class="${upside >= 0 ? 'up' : 'down'}">
+              פוטנציאל: ${sign}${upside.toFixed(1)}%
+              ${a.low != null && a.high != null ? ` · טווח: ${formatNumber(a.low, 'USD')}–${formatNumber(a.high, 'USD')}` : ''}
+            </div>
+          </div>`;
+      } else {
+        analystHtml = `
+          <div class="stat" style="grid-column: span 2;">
+            <div class="label">תחזית אנליסטים (שנה)</div>
+            <div class="value" style="font-size:0.9rem;color:var(--muted)">אין כיסוי אנליסטים לטיקר זה (נפוץ ב-ETF ממונפים)</div>
+          </div>`;
+      }
+
+      const el = document.getElementById('stats');
+      el.innerHTML = `
+        <div class="stat">
+          <div class="label">${valLabel} ${mode === 'ILS' ? '(₪)' : '($)'}</div>
+          <div class="value">${fmtVal(last, currency)}</div>
+        </div>
+        ${extra}
+        ${qtyStat}
+        <div class="stat">
+          <div class="label">שינוי בטווח</div>
+          <div class="value ${change >= 0 ? 'up' : 'down'}">
+            ${change >= 0 ? '+' : ''}${changePct.toFixed(2)}%
+          </div>
+        </div>
+        ${fromPeakHtml}
+        <div class="stat">
+          <div class="label">${highLabel}</div>
+          <div class="value">${fmtVal(high, currency)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">${lowLabel}</div>
+          <div class="value">${fmtVal(low, currency)}</div>
+        </div>
+        <div class="stat">
+          <div class="label">מספר ימים</div>
+          <div class="value">${prices.length}</div>
+        </div>
+        ${analystHtml}
+      `;
+    }
+
+    // === Main load ===
+    async function loadData() {
+      const from = document.getElementById('fromDate').value;
+      const to = document.getElementById('toDate').value;
+      let symbol = (document.getElementById('tickerInput').value || 'SPXL').trim().toUpperCase();
+      if (!symbol) {
+        alert('נא להזין טיקר');
+        return;
+      }
+      quantity = getQty();
+
+      if (!from || !to) {
+        alert('נא לבחור טווח תאריכים');
+        return;
+      }
+      if (from > to) {
+        alert('תאריך התחלה חייב להיות לפני תאריך הסיום');
+        return;
+      }
+
+      const loading = document.getElementById('loading');
+      const errorEl = document.getElementById('error');
+      const btn = document.getElementById('loadBtn');
+
+      loading.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+      btn.disabled = true;
+
+      try {
+        const tickerData = await fetchTicker(symbol, from, to);
+        const [ratesMap, analyst] = await Promise.all([
+          fetchUSDILS(from, to),
+          fetchAnalystTarget(symbol)
+        ]);
+        const { ilsPrices, ratesAligned } = convertToILS(tickerData.dates, tickerData.closes, ratesMap);
+
+        // Convert analyst target to ILS using latest rate
+        let analystILS = null;
+        if (analyst && ratesAligned.length) {
+          const lastRate = ratesAligned[ratesAligned.length - 1];
+          analystILS = {
+            mean: analyst.mean * lastRate,
+            high: analyst.high != null ? analyst.high * lastRate : null,
+            low: analyst.low != null ? analyst.low * lastRate : null
+          };
+        }
+
+        rawData = {
+          dates: tickerData.dates,
+          closes: tickerData.closes,
+          rates: ratesAligned,
+          ilsCloses: ilsPrices,
+          symbol: tickerData.symbol,
+          name: tickerData.name,
+          analyst,
+          analystILS
+        };
+
+        document.getElementById('titleTicker').textContent = tickerData.symbol;
+        document.getElementById('subtitle').textContent =
+          (tickerData.name || tickerData.symbol) +
+          (quantity !== 1 ? ` · כמות: ${quantity}` : '') +
+          ' · מחיר יומי';
+
+        measurePoints = [];
+        updateMeasureResult();
+
+        renderChart(currentMode);
+        updateStats(currentMode);
+      } catch (err) {
+        console.error(err);
+        errorEl.textContent = err.message || 'שגיאה בטעינת הנתונים';
+        errorEl.classList.remove('hidden');
+      } finally {
+        loading.classList.add('hidden');
+        btn.disabled = false;
+      }
+    }
+
+    // === Mode switch (USD / ILS / BOTH) ===
+    function switchMode(mode) {
+      if (mode === currentMode) return;
+      currentMode = mode;
+
+      document.getElementById('btnUSD').classList.toggle('active', mode === 'USD');
+      document.getElementById('btnILS').classList.toggle('active', mode === 'ILS');
+      document.getElementById('btnBoth').classList.toggle('active', mode === 'BOTH');
+
+      if (!rawData) return;
+      renderChart(mode);
+      updateStats(mode);
+    }
+
+    // === Init ===
+    document.getElementById('btnUSD').addEventListener('click', () => switchMode('USD'));
+    document.getElementById('btnILS').addEventListener('click', () => switchMode('ILS'));
+    document.getElementById('btnBoth').addEventListener('click', () => switchMode('BOTH'));
+    document.getElementById('loadBtn').addEventListener('click', loadData);
+
+    document.getElementById('clearMeasureBtn').addEventListener('click', clearMeasure);
+    document.getElementById('chart').style.cursor = 'crosshair';
+
+    // Enter on ticker → load
+    document.getElementById('tickerInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') loadData();
+    });
+    // Quantity change → re-render without re-fetch
+    document.getElementById('qtyInput').addEventListener('change', () => {
+      quantity = getQty();
+      if (!rawData) return;
+      const sub = document.getElementById('subtitle');
+      if (rawData.name) {
+        sub.textContent = rawData.name + (quantity !== 1 ? ` · כמות: ${quantity}` : '') + ' · מחיר יומי';
+      }
+      renderChart(currentMode);
+      updateStats(currentMode);
+      updateMeasureResult();
+    });
+
+    // Quick range buttons
+    document.getElementById('rangeButtons').addEventListener('click', (e) => {
+      const btn = e.target.closest('.range-btn');
+      if (!btn) return;
+      applyRange(btn.dataset.range);
+      loadData();
+    });
+
+    // When user manually changes dates → clear active range highlight
+    document.getElementById('fromDate').addEventListener('change', () => {
+      document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+    });
+    document.getElementById('toDate').addEventListener('change', () => {
+      document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+    });
+
+    setDefaultDates();
+    // Auto-load on start
+    loadData();
+  </script>
+</body>
+</html>
